@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nível Secreto ao vivo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root { --bg:#f3f5f2; --panel:#fff; --line:#d9ded8; --fg:#141a16; --muted:#5d685f; --accent:#0f9d58; --soft:#dff3e8; --tt:#e8336b; --yt:#d93025; --up:#0f9d58;
+  --display:"Chakra Petch","Segoe UI",sans-serif; --body:"IBM Plex Sans","Segoe UI",sans-serif; --mono:"JetBrains Mono",Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0a0d0b; --panel:#121713; --line:#233028; --fg:#e9f1eb; --muted:#8a998e; --accent:#39ff88; --soft:#123222; --tt:#ff5c8a; --yt:#ff6b5e; --up:#39ff88; color-scheme:dark } }
+* { box-sizing:border-box } [hidden] { display:none!important }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 var(--body) }
+.wrap { max-width:1080px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px }
+h1,h2 { font-family:var(--display); margin:0 } h1 { font-size:28px; line-height:1.1 }
+h2 { font-size:16px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted) }
+.num { font-variant-numeric:tabular-nums } .mono { font-family:var(--mono) }
+.top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:12px; border-bottom:2px solid var(--line); padding-bottom:14px }
+.handle { font-family:var(--mono); font-size:13px; color:var(--accent) }
+.live { font-family:var(--mono); font-size:12px; padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:var(--panel) }
+.live::before { content:"●"; color:var(--accent); margin-right:6px }
+.score { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px }
+.tile { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; display:grid; gap:2px; min-width:0 }
+.tile .lbl { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted) }
+.tile .val { font-family:var(--display); font-size:30px; line-height:1.1 }
+.tile .sub { font-size:12px; color:var(--muted) } .tile.main { border-color:var(--accent) } .tile.main .val { color:var(--accent) }
+.up { color:var(--up); font-weight:600 }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px } .tt { background:var(--tt) } .yt { background:var(--yt) }
+section { display:grid; gap:10px }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow-x:auto }
+table { border-collapse:collapse; width:100%; min-width:620px; font-size:14px }
+th,td { text-align:right; padding:10px 12px; border-bottom:1px solid var(--line); white-space:nowrap }
+th { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600 }
+th:first-child,td:first-child { text-align:left; white-space:normal; min-width:220px } tr:last-child td { border-bottom:0 }
+td a { color:inherit; text-decoration:none; border-bottom:1px dotted var(--muted) }
+.chart { padding:12px 8px 4px } .chart svg { width:100%; height:auto; display:block }
+.legend { display:flex; gap:14px; font-size:13px; color:var(--muted); padding:0 8px 8px }
+.note { font-size:13px; color:var(--muted) } .note a { color:var(--accent) }
+.err { border-left:4px solid #c0392b; background:var(--panel); padding:10px 14px; border-radius:6px }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div><div class="handle">@nivelsecreto.br · Modo Curioso</div><h1>Nível Secreto ao vivo</h1></div>
+    <span class="live" id="upd">carregando…</span>
+  </header>
+  <div class="err" id="err" hidden></div>
+  <section>
+    <h2>Agora</h2>
+    <div class="score">
+      <div class="tile main"><span class="lbl">Views (YouTube + TikTok)</span><span class="val num" id="tot">–</span><span class="sub" id="totSub"></span></div>
+      <div class="tile"><span class="lbl"><span class="dot yt"></span>YouTube Shorts</span><span class="val num" id="yt">–</span><span class="sub" id="ytSub"></span></div>
+      <div class="tile"><span class="lbl"><span class="dot yt"></span>Inscritos</span><span class="val num" id="ins">–</span><span class="sub" id="insSub"></span></div>
+      <div class="tile"><span class="lbl"><span class="dot tt"></span>TikTok</span><span class="val num" id="tt">–</span><span class="sub" id="ttSub"></span></div>
+      <div class="tile"><span class="lbl"><span class="dot tt"></span>Seguidores TikTok</span><span class="val num" id="seg">–</span><span class="sub" id="segSub"></span></div>
+    </div>
+  </section>
+  <section>
+    <h2>Views hora a hora</h2>
+    <div class="box chart"><div class="legend"><span><span class="dot" style="background:var(--accent)"></span>Total</span><span><span class="dot yt"></span>YouTube</span><span><span class="dot tt"></span>TikTok</span></div><div id="chart"><p class="note" style="padding:0 8px">O gráfico aparece a partir da segunda leitura (1 hora).</p></div></div>
+  </section>
+  <section><h2><span class="dot yt"></span>YouTube Shorts</h2><div class="box"><table id="tYT"></table></div></section>
+  <section><h2><span class="dot tt"></span>TikTok</h2><div class="box"><table id="tTT"></table></div></section>
+  <p class="note">Atualiza sozinho de hora em hora, sem gastar créditos (YouTube pela API oficial, TikTok pelas páginas públicas). O Instagram não libera esses números sem login: veja no app ou no <a href="https://claude.ai/artifact/4XKvFqotg9B67JLZHAi4X1" target="_blank" rel="noopener">painel do vidIQ</a>. A página recarrega sozinha a cada 10 minutos.</p>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => n == null ? "–" : Number(n).toLocaleString("pt-BR");
+const quando = iso => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const soma = l => (l || []).reduce((s, v) => s + (v.views || 0), 0);
+const el = (t, txt, cls) => { const e = document.createElement(t); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
+function atras(h, horas) { const alvo = Date.now() - horas * 36e5; let best = null; for (const x of h) if (new Date(x.at) <= alvo) best = x; return best || h[0]; }
+function delta(a, b) { const d = a - b; return d > 0 ? "+" + fmt(d) : d < 0 ? fmt(d) : "0"; }
+
+function tabela(id, vids, h1, h24, plat) {
+  const t = $(id); t.textContent = "";
+  const cols = plat === "tt" ? ["Vídeo", "Views", "1 h", "24 h", "Curtidas", "Coment.", "Compart.", "Salvos"] : ["Vídeo", "Views", "1 h", "24 h", "Curtidas", "Coment."];
+  const tr = el("tr"); cols.forEach(c => tr.appendChild(el("th", c))); const th = el("thead"); th.appendChild(tr); t.appendChild(th);
+  const tb = el("tbody");
+  if (!vids || !vids.length) { const r = el("tr"); const c = el("td", "Sem vídeos ainda."); c.colSpan = cols.length; r.appendChild(c); tb.appendChild(r); }
+  (vids || []).slice().sort((a, b) => (b.publicado || "").localeCompare(a.publicado || "")).forEach(v => {
+    const r = el("tr"), c0 = el("td"), a = el("a", v.titulo || v.id);
+    a.href = plat === "tt" ? `https://www.tiktok.com/@nivelsecreto.br/video/${v.id}` : `https://www.youtube.com/shorts/${v.id}`;
+    a.target = "_blank"; a.rel = "noopener"; c0.appendChild(a); r.appendChild(c0);
+    const p1 = (h1 || []).find(x => x.id === v.id), p24 = (h24 || []).find(x => x.id === v.id);
+    r.appendChild(el("td", fmt(v.views), "num"));
+    r.appendChild(el("td", p1 ? delta(v.views, p1.views) : "–", "num up"));
+    r.appendChild(el("td", p24 ? delta(v.views, p24.views) : "–", "num up"));
+    r.appendChild(el("td", fmt(v.likes), "num")); r.appendChild(el("td", fmt(v.comentarios), "num"));
+    if (plat === "tt") { r.appendChild(el("td", fmt(v.compart), "num")); r.appendChild(el("td", fmt(v.salvos), "num")); }
+    tb.appendChild(r);
+  });
+  t.appendChild(tb);
+}
+
+function grafico(h) {
+  const pts = h.filter(x => !x.youtube?.erro || !x.tiktok?.erro).slice(-24 * 7);
+  if (pts.length < 2) return;
+  const box = $("chart"); box.textContent = "";
+  const W = 760, H = 240, L = 50, R = 14, T = 12, B = 30, ns = "http://www.w3.org/2000/svg";
+  const val = p => ({ yt: soma(p.youtube?.videos), tt: soma(p.tiktok?.videos) });
+  const t0 = new Date(pts[0].at).getTime(), t1 = new Date(pts.at(-1).at).getTime();
+  const max = Math.max(10, ...pts.map(p => { const v = val(p); return v.yt + v.tt; }));
+  const step = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / step) * step;
+  const x = t => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R), y = v => T + (1 - v / top) * (H - T - B);
+  const mk = (tag, a) => { const e = document.createElementNS(ns, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Views por hora" });
+  for (let i = 0; i <= 4; i++) { const v = top * i / 4; svg.appendChild(mk("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--line)" }));
+    const tx = mk("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 11, "font-family": "var(--mono)" }); tx.textContent = fmt(v); svg.appendChild(tx); }
+  [pts[0], pts.at(-1)].forEach((p, i) => { const tx = mk("text", { x: x(new Date(p.at).getTime()), y: H - 8, "text-anchor": i ? "end" : "start", fill: "var(--muted)", "font-size": 11, "font-family": "var(--mono)" }); tx.textContent = quando(p.at); svg.appendChild(tx); });
+  const linha = (f, cor, w) => svg.appendChild(mk("polyline", { points: pts.map(p => `${x(new Date(p.at).getTime())},${y(f(val(p)))}`).join(" "), fill: "none", stroke: cor, "stroke-width": w, "stroke-linejoin": "round" }));
+  const area = pts.map(p => `${x(new Date(p.at).getTime())},${y(val(p).yt + val(p).tt)}`).join(" ");
+  svg.appendChild(mk("polygon", { points: `${x(t0)},${y(0)} ${area} ${x(t1)},${y(0)}`, fill: "var(--accent)", "fill-opacity": .1 }));
+  linha(v => v.yt + v.tt, "var(--accent)", 3); linha(v => v.yt, "var(--yt)", 1.6); linha(v => v.tt, "var(--tt)", 1.6);
+  const v = val(pts.at(-1)); svg.appendChild(mk("circle", { cx: x(t1), cy: y(v.yt + v.tt), r: 4.5, fill: "var(--accent)" }));
+  box.appendChild(svg);
+}
+
+async function carregar() {
+  try {
+    const h = await (await fetch("data/historico.json?t=" + Date.now(), { cache: "no-store" })).json();
+    const u = h.at(-1), h1 = atras(h, 1), h24 = atras(h, 24);
+    const min = Math.round((Date.now() - new Date(u.at)) / 6e4);
+    $("upd").textContent = `atualizado há ${min < 60 ? min + " min" : Math.round(min / 60) + " h"} · ${quando(u.at)}`;
+    const yt = soma(u.youtube?.videos), tt = soma(u.tiktok?.videos);
+    const yt1 = soma(h1.youtube?.videos), tt1 = soma(h1.tiktok?.videos), yt24 = soma(h24.youtube?.videos), tt24 = soma(h24.tiktok?.videos);
+    $("tot").textContent = fmt(yt + tt); $("totSub").textContent = `${delta(yt + tt, yt1 + tt1)} na última hora · ${delta(yt + tt, yt24 + tt24)} em 24 h`;
+    $("yt").textContent = fmt(yt); $("ytSub").textContent = `${delta(yt, yt1)} em 1 h · ${delta(yt, yt24)} em 24 h`;
+    $("tt").textContent = fmt(tt); $("ttSub").textContent = `${delta(tt, tt1)} em 1 h · ${delta(tt, tt24)} em 24 h`;
+    $("ins").textContent = fmt(u.youtube?.inscritos); $("insSub").textContent = `${delta(u.youtube?.inscritos || 0, h24.youtube?.inscritos || 0)} em 24 h`;
+    $("seg").textContent = fmt(u.tiktok?.seguidores); $("segSub").textContent = `${fmt(u.tiktok?.curtidas_perfil)} curtidas no perfil`;
+    tabela("tYT", u.youtube?.videos, h1.youtube?.videos, h24.youtube?.videos, "yt");
+    tabela("tTT", u.tiktok?.videos, h1.tiktok?.videos, h24.tiktok?.videos, "tt");
+    const erros = [u.youtube?.erro && "YouTube: " + u.youtube.erro, u.tiktok?.erro && "TikTok: " + u.tiktok.erro].filter(Boolean);
+    $("err").hidden = !erros.length; $("err").textContent = erros.length ? "Na última leitura falhou — " + erros.join(" · ") : "";
+    grafico(h);
+  } catch (e) { $("err").hidden = false; $("err").textContent = "Não deu para carregar os dados agora. A página tenta de novo em 10 minutos."; }
+}
+carregar(); setInterval(carregar, 10 * 60 * 1000);
+</script>
+</body>
+</html>
