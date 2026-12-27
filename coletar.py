@@ -80,16 +80,12 @@ def tiktok():
 
 
 def instagram():
-    """O Instagram só sai pelo vidIQ: a rotina diária grava metricas/instagram.json no repositório
-    privado da máquina, e aqui só copiamos a última leitura (token em PRIV_TOKEN)."""
-    token = os.environ.get("PRIV_TOKEN")
-    if not token:
-        return {"erro": "sem acesso ao arquivo do Instagram"}
-    req = urllib.request.Request(
-        "https://api.github.com/repos/matheus2818santos-byte/maquina-reels-2027/contents/metricas/instagram.json",
-        headers={"Authorization": f"token {token}", "Accept": "application/vnd.github.raw", "User-Agent": "coletor"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode("utf-8"))
+    """O Instagram só sai pelo vidIQ: a rotina diária grava data/instagram.json neste repositório,
+    e aqui só copiamos a última leitura para o histórico."""
+    arq = Path(__file__).parent / "data" / "instagram.json"
+    if not arq.exists():
+        return {"erro": "ainda sem leitura do Instagram"}
+    return json.loads(arq.read_text(encoding="utf-8"))
 
 
 def main():
