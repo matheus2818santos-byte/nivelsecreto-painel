@@ -54,29 +54,36 @@ def _stats(html):
     return {k: int(str(v).strip('"')) for k, v in re.findall(r'"(\w+)":("?\d+"?)', m.group(1))}
 
 
-def tiktok():
-    perfil = baixar(f"https://www.tiktok.com/@{TIKTOK}")
-    st = _stats(perfil) or {}
+def tiktok(anterior=None):
+    """Um pedido só (página de incorporação do perfil) traz as views de todos os vídeos.
+    Curtidas, comentários etc. vêm das páginas dos vídeos quando o TikTok deixa; senão, da leitura anterior."""
     embed = baixar(f"https://www.tiktok.com/embed/@{TIKTOK}")
-    ids = sorted(set(re.findall(r'"id":"(7\d{18})"', embed)) | set(re.findall(r"/video/(7\d{18})", embed)))
+    m = re.search(r'<script[^>]*id="__FRONTITY_CONNECT_STATE__"[^>]*>(.*?)</script>', embed, re.S) or \
+        re.search(r'<script[^>]*>(\{"source".*?)</script>', embed, re.S)
+    dados = json.loads(m.group(1))
+    pagina = next(v for k, v in dados["source"]["data"].items() if k.startswith("/embed/@"))
+    ant = {v["id"]: v for v in (anterior or {}).get("videos", [])}
     videos = []
-    for vid in ids:
-        try:
-            pg = baixar(f"https://www.tiktok.com/@{TIKTOK}/video/{vid}")
+    for v in pagina.get("videoList", []):
+        vid = str(v.get("id"))
+        base = ant.get(vid, {})
+        item = {"id": vid, "titulo": (v.get("desc") or base.get("titulo") or vid).split("#")[0].strip()[:90],
+                "publicado": datetime.fromtimestamp(int(v["createTime"]), timezone.utc).isoformat() if v.get("createTime") else base.get("publicado"),
+                "views": int(v.get("playCount") or 0)}
+        for k in ("likes", "comentarios", "compart", "salvos"):
+            item[k] = base.get(k, 0)
+        try:  # detalhes; se o TikTok recusar, fica o da leitura anterior
+            s = _stats(baixar(f"https://www.tiktok.com/@{TIKTOK}/video/{vid}", tentativas=1)) or {}
+            if "playCount" in s:
+                item.update(views=s["playCount"], likes=s.get("diggCount", 0), comentarios=s.get("commentCount", 0),
+                            compart=s.get("shareCount", 0), salvos=s.get("collectCount", 0))
         except Exception:
-            continue
-        s = _stats(pg)
-        if s is None or "playCount" not in s:
-            continue
-        desc = re.search(r'"desc":"((?:[^"\\]|\\.)*)"', pg)
-        cria = re.search(r'"createTime":"?(\d+)', pg)
-        titulo = json.loads('"' + desc.group(1) + '"').split("#")[0].strip() if desc else vid
-        videos.append({"id": vid, "titulo": titulo[:90],
-                       "publicado": datetime.fromtimestamp(int(cria.group(1)), timezone.utc).isoformat() if cria else None,
-                       "views": s.get("playCount", 0), "likes": s.get("diggCount", 0), "comentarios": s.get("commentCount", 0),
-                       "compart": s.get("shareCount", 0), "salvos": s.get("collectCount", 0)})
-        time.sleep(1.5)
-    return {"seguidores": st.get("followerCount", 0), "curtidas_perfil": st.get("heartCount", 0), "videos": videos}
+            pass
+        videos.append(item); time.sleep(2)
+    info = pagina.get("userInfo") or {}
+    st = info.get("stats") or {}
+    return {"seguidores": st.get("followerCount", (anterior or {}).get("seguidores", 0)),
+            "curtidas_perfil": st.get("heartCount", (anterior or {}).get("curtidas_perfil", 0)), "videos": videos}
 
 
 def instagram():
@@ -90,12 +97,15 @@ def instagram():
 
 def main():
     leitura = {"at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()}
-    for nome, f in (("youtube", youtube), ("tiktok", tiktok), ("instagram", instagram)):
+    hist = json.loads(DADOS.read_text(encoding="utf-8")) if DADOS.exists() else []
+    ultimo_bom = lambda rede: next((h[rede] for h in reversed(hist) if rede in h and "erro" not in h[rede]), None)
+    for nome, f in (("youtube", youtube), ("tiktok", lambda: tiktok(ultimo_bom("tiktok"))), ("instagram", instagram)):
         try:
             leitura[nome] = f()
         except Exception as e:
-            leitura[nome] = {"erro": str(e)[:200]}
-    hist = json.loads(DADOS.read_text(encoding="utf-8")) if DADOS.exists() else []
+            bom = ultimo_bom(nome)
+            # rede recusou agora: repete a última leitura boa (marcada) para o painel não cair para zero
+            leitura[nome] = {**bom, "repetido": True, "aviso": str(e)[:120]} if bom else {"erro": str(e)[:200]}
     hist.append(leitura)
     DADOS.parent.mkdir(exist_ok=True)
     DADOS.write_text(json.dumps(hist[-LIMITE:], ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
