@@ -36,6 +36,11 @@ td a { color:inherit; text-decoration:none; border-bottom:1px dotted var(--muted
 .chart { padding:12px 8px 4px } .chart svg { width:100%; height:auto; display:block }
 .legend { display:flex; gap:14px; font-size:13px; color:var(--muted); padding:0 8px 8px }
 .note { font-size:13px; color:var(--muted) } .note a { color:var(--accent) }
+.reads { list-style:none; margin:0; padding:0; display:grid; gap:8px }
+.reads li { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:start }
+.reads li p { margin:0; min-width:0 }
+.pill { font-size:11px; padding:2px 8px; border-radius:999px; font-weight:600; background:var(--soft); color:var(--up) }
+.pill.warn { background:rgba(183,121,31,.18); color:#b7791f }
 .err { border-left:4px solid #c0392b; background:var(--panel); padding:10px 14px; border-radius:6px }
 </style>
 </head>
@@ -60,6 +65,8 @@ td a { color:inherit; text-decoration:none; border-bottom:1px dotted var(--muted
     <h2>Views hora a hora</h2>
     <div class="box chart"><div class="legend"><span><span class="dot" style="background:var(--accent)"></span>Total</span><span><span class="dot yt"></span>YouTube</span><span><span class="dot tt"></span>TikTok</span></div><div id="chart"><p class="note" style="padding:0 8px">O gráfico aparece a partir da segunda leitura (1 hora).</p></div></div>
   </section>
+  <section><h2>Vídeos nas duas redes</h2><div class="box"><table id="tJunto"></table></div></section>
+  <section><h2>Leitura</h2><ul class="reads" id="reads"></ul></section>
   <section><h2><span class="dot yt"></span>YouTube Shorts</h2><div class="box"><table id="tYT"></table></div></section>
   <section><h2><span class="dot tt"></span>TikTok</h2><div class="box"><table id="tTT"></table></div></section>
   <p class="note">Atualiza sozinho de hora em hora, sem gastar créditos (YouTube pela API oficial, TikTok pelas páginas públicas). O Instagram não libera esses números sem login: veja no app ou no <a href="https://claude.ai/artifact/4XKvFqotg9B67JLZHAi4X1" target="_blank" rel="noopener">painel do vidIQ</a>. A página recarrega sozinha a cada 10 minutos.</p>
@@ -92,6 +99,46 @@ function tabela(id, vids, h1, h24, plat) {
     tb.appendChild(r);
   });
   t.appendChild(tb);
+}
+
+// junta o mesmo vídeo nas duas redes pelas palavras do título
+const palavras = s => new Set(String(s || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 3));
+function juntar(yt, tt) {
+  const usados = new Set(), lin = [];
+  (yt || []).forEach(y => {
+    const py = palavras(y.titulo); let best = null, nota = 1;
+    (tt || []).forEach(t => { if (usados.has(t.id)) return; const n = [...palavras(t.titulo)].filter(w => py.has(w)).length; if (n > nota) { nota = n; best = t; } });
+    if (best) usados.add(best.id);
+    lin.push({ titulo: y.titulo, publicado: y.publicado, yt: y, tt: best });
+  });
+  (tt || []).filter(t => !usados.has(t.id)).forEach(t => lin.push({ titulo: t.titulo, publicado: t.publicado, tt: t }));
+  return lin.map(l => ({ ...l, total: (l.yt?.views || 0) + (l.tt?.views || 0), curt: (l.yt?.likes || 0) + (l.tt?.likes || 0) }));
+}
+function tabelaJunto(lin, ant) {
+  const t = $("tJunto"); t.textContent = "";
+  const tr = el("tr"); ["Vídeo", "YouTube", "TikTok", "Total", "24 h", "Curtidas"].forEach(c => tr.appendChild(el("th", c)));
+  const th = el("thead"); th.appendChild(tr); t.appendChild(th); const tb = el("tbody");
+  const antMap = {}; ant.forEach(a => antMap[a.titulo] = a.total);
+  lin.slice().sort((a, b) => b.total - a.total).forEach(l => {
+    const r = el("tr"); r.appendChild(el("td", l.titulo));
+    r.appendChild(el("td", l.yt ? fmt(l.yt.views) : "—", "num")); r.appendChild(el("td", l.tt ? fmt(l.tt.views) : "—", "num"));
+    r.appendChild(el("td", fmt(l.total), "num")); r.appendChild(el("td", antMap[l.titulo] != null ? delta(l.total, antMap[l.titulo]) : "–", "num up"));
+    r.appendChild(el("td", fmt(l.curt), "num")); tb.appendChild(r);
+  });
+  t.appendChild(tb);
+}
+function leitura(lin, u, h1) {
+  const ul = $("reads"); ul.textContent = "";
+  const add = (tag, txt, warn) => { const li = el("li"); li.appendChild(el("span", tag, "pill" + (warn ? " warn" : ""))); li.appendChild(el("p", txt)); ul.appendChild(li); };
+  if (!lin.length) { add("info", "Sem vídeos ainda."); return; }
+  const best = lin.slice().sort((a, b) => b.total - a.total)[0];
+  add("melhor", `"${best.titulo}" lidera com ${fmt(best.total)} views somando as redes.`);
+  const yt = soma(u.youtube?.videos), tt = soma(u.tiktok?.videos);
+  add("rede", yt >= tt ? `O YouTube está entregando mais agora (${fmt(yt)} views contra ${fmt(tt)} no TikTok).` : `O TikTok está entregando mais agora (${fmt(tt)} views contra ${fmt(yt)} no YouTube).`);
+  const mov = (u.youtube?.videos || []).concat(u.tiktok?.videos || []).map(v => { const a = (h1.youtube?.videos || []).concat(h1.tiktok?.videos || []).find(x => x.id === v.id); return { v, d: a ? v.views - a.views : 0 }; }).sort((a, b) => b.d - a.d)[0];
+  if (mov && mov.d > 0) add("subindo", `"${mov.v.titulo}" foi o que mais cresceu na última hora (+${fmt(mov.d)}).`);
+  if (tt === 0) add("tiktok", "O TikTok segue com 0 views: conta nova costuma ficar em observação por alguns dias. Continue postando todo dia, sem apagar vídeos.", true);
+  add("instagram", "Instagram e retenção não entram aqui (o Instagram bloqueia leitura sem login). Veja no app ou no painel do vidIQ.", true);
 }
 
 function grafico(h) {
@@ -130,6 +177,8 @@ async function carregar() {
     $("tt").textContent = fmt(tt); $("ttSub").textContent = `${delta(tt, tt1)} em 1 h · ${delta(tt, tt24)} em 24 h`;
     $("ins").textContent = fmt(u.youtube?.inscritos); $("insSub").textContent = `${delta(u.youtube?.inscritos || 0, h24.youtube?.inscritos || 0)} em 24 h`;
     $("seg").textContent = fmt(u.tiktok?.seguidores); $("segSub").textContent = `${fmt(u.tiktok?.curtidas_perfil)} curtidas no perfil`;
+    const lin = juntar(u.youtube?.videos, u.tiktok?.videos);
+    tabelaJunto(lin, juntar(h24.youtube?.videos, h24.tiktok?.videos)); leitura(lin, u, h1);
     tabela("tYT", u.youtube?.videos, h1.youtube?.videos, h24.youtube?.videos, "yt");
     tabela("tTT", u.tiktok?.videos, h1.tiktok?.videos, h24.tiktok?.videos, "tt");
     const erros = [u.youtube?.erro && "YouTube: " + u.youtube.erro, u.tiktok?.erro && "TikTok: " + u.tiktok.erro].filter(Boolean);
