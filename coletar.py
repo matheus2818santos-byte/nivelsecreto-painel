@@ -79,9 +79,22 @@ def tiktok():
     return {"seguidores": st.get("followerCount", 0), "curtidas_perfil": st.get("heartCount", 0), "videos": videos}
 
 
+def instagram():
+    """O Instagram só sai pelo vidIQ: a rotina diária grava metricas/instagram.json no repositório
+    privado da máquina, e aqui só copiamos a última leitura (token em PRIV_TOKEN)."""
+    token = os.environ.get("PRIV_TOKEN")
+    if not token:
+        return {"erro": "sem acesso ao arquivo do Instagram"}
+    req = urllib.request.Request(
+        "https://api.github.com/repos/matheus2818santos-byte/maquina-reels-2027/contents/metricas/instagram.json",
+        headers={"Authorization": f"token {token}", "Accept": "application/vnd.github.raw", "User-Agent": "coletor"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
 def main():
     leitura = {"at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()}
-    for nome, f in (("youtube", youtube), ("tiktok", tiktok)):
+    for nome, f in (("youtube", youtube), ("tiktok", tiktok), ("instagram", instagram)):
         try:
             leitura[nome] = f()
         except Exception as e:

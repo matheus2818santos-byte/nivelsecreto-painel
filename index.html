@@ -42,6 +42,8 @@ td a { color:inherit; text-decoration:none; border-bottom:1px dotted var(--muted
 .pill { font-size:11px; padding:2px 8px; border-radius:999px; font-weight:600; background:var(--soft); color:var(--up) }
 .pill.warn { background:rgba(183,121,31,.18); color:#b7791f }
 .err { border-left:4px solid #c0392b; background:var(--panel); padding:10px 14px; border-radius:6px }
+.ig { background:#c2418f } .sig { font-size:11px; padding:2px 8px; border-radius:999px; font-weight:600 }
+.sig.good { background:var(--soft); color:var(--up) } .sig.bad { background:rgba(192,57,43,.16); color:#c0392b } .sig.warn { background:rgba(183,121,31,.18); color:#b7791f }
 </style>
 </head>
 <body>
@@ -54,76 +56,99 @@ td a { color:inherit; text-decoration:none; border-bottom:1px dotted var(--muted
   <section>
     <h2>Agora</h2>
     <div class="score">
-      <div class="tile main"><span class="lbl">Views (YouTube + TikTok)</span><span class="val num" id="tot">–</span><span class="sub" id="totSub"></span></div>
+      <div class="tile main"><span class="lbl">Views nas 3 redes</span><span class="val num" id="tot">–</span><span class="sub" id="totSub"></span></div>
       <div class="tile"><span class="lbl"><span class="dot yt"></span>YouTube Shorts</span><span class="val num" id="yt">–</span><span class="sub" id="ytSub"></span></div>
-      <div class="tile"><span class="lbl"><span class="dot yt"></span>Inscritos</span><span class="val num" id="ins">–</span><span class="sub" id="insSub"></span></div>
       <div class="tile"><span class="lbl"><span class="dot tt"></span>TikTok</span><span class="val num" id="tt">–</span><span class="sub" id="ttSub"></span></div>
-      <div class="tile"><span class="lbl"><span class="dot tt"></span>Seguidores TikTok</span><span class="val num" id="seg">–</span><span class="sub" id="segSub"></span></div>
+      <div class="tile"><span class="lbl"><span class="dot ig"></span>Instagram</span><span class="val num" id="ig">–</span><span class="sub" id="igSub"></span></div>
+      <div class="tile"><span class="lbl">Retenção no Instagram</span><span class="val num" id="ret">–</span><span class="sub" id="retSub"></span></div>
+      <div class="tile"><span class="lbl">Inscritos · Seguidores TT</span><span class="val num" id="ins">–</span><span class="sub" id="insSub"></span></div>
     </div>
   </section>
   <section>
     <h2>Views hora a hora</h2>
-    <div class="box chart"><div class="legend"><span><span class="dot" style="background:var(--accent)"></span>Total</span><span><span class="dot yt"></span>YouTube</span><span><span class="dot tt"></span>TikTok</span></div><div id="chart"><p class="note" style="padding:0 8px">O gráfico aparece a partir da segunda leitura (1 hora).</p></div></div>
+    <div class="box chart"><div class="legend"><span><span class="dot" style="background:var(--accent)"></span>Total</span><span><span class="dot yt"></span>YouTube</span><span><span class="dot tt"></span>TikTok</span><span><span class="dot ig"></span>Instagram</span></div><div id="chart"><p class="note" style="padding:0 8px">O gráfico aparece a partir da segunda leitura (1 hora).</p></div></div>
   </section>
-  <section><h2>Vídeos nas duas redes</h2><div class="box"><table id="tJunto"></table></div></section>
+  <section><h2>Vídeos (as 3 redes juntas)</h2><div class="box"><table id="tJunto"></table></div></section>
   <section><h2>Leitura</h2><ul class="reads" id="reads"></ul></section>
   <section><h2><span class="dot yt"></span>YouTube Shorts</h2><div class="box"><table id="tYT"></table></div></section>
   <section><h2><span class="dot tt"></span>TikTok</h2><div class="box"><table id="tTT"></table></div></section>
-  <p class="note">Atualiza sozinho de hora em hora, sem gastar créditos (YouTube pela API oficial, TikTok pelas páginas públicas). O Instagram não libera esses números sem login: veja no app ou no <a href="https://claude.ai/artifact/4XKvFqotg9B67JLZHAi4X1" target="_blank" rel="noopener">painel do vidIQ</a>. A página recarrega sozinha a cada 10 minutos.</p>
+  <section><h2><span class="dot ig"></span>Instagram</h2><div class="box"><table id="tIG"></table></div></section>
+  <p class="note">YouTube e TikTok atualizam sozinhos de hora em hora, sem gastar créditos. O Instagram só libera os números pelo vidIQ, então é lido 1 vez por dia pela rotina das 05:00 (5 créditos). A página recarrega sozinha a cada 10 minutos.</p>
 </div>
 <script>
 const $ = id => document.getElementById(id);
 const fmt = n => n == null ? "–" : Number(n).toLocaleString("pt-BR");
+const pct = n => n == null ? "–" : Math.round(n) + "%";
 const quando = iso => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const soma = l => (l || []).reduce((s, v) => s + (v.views || 0), 0);
 const el = (t, txt, cls) => { const e = document.createElement(t); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
+const igOf = p => (p && !p.instagram?.erro && p.instagram?.reels) || [];
 function atras(h, horas) { const alvo = Date.now() - horas * 36e5; let best = null; for (const x of h) if (new Date(x.at) <= alvo) best = x; return best || h[0]; }
 function delta(a, b) { const d = a - b; return d > 0 ? "+" + fmt(d) : d < 0 ? fmt(d) : "0"; }
-
-function tabela(id, vids, h1, h24, plat) {
-  const t = $(id); t.textContent = "";
-  const cols = plat === "tt" ? ["Vídeo", "Views", "1 h", "24 h", "Curtidas", "Coment.", "Compart.", "Salvos"] : ["Vídeo", "Views", "1 h", "24 h", "Curtidas", "Coment."];
-  const tr = el("tr"); cols.forEach(c => tr.appendChild(el("th", c))); const th = el("thead"); th.appendChild(tr); t.appendChild(th);
-  const tb = el("tbody");
-  if (!vids || !vids.length) { const r = el("tr"); const c = el("td", "Sem vídeos ainda."); c.colSpan = cols.length; r.appendChild(c); tb.appendChild(r); }
-  (vids || []).slice().sort((a, b) => (b.publicado || "").localeCompare(a.publicado || "")).forEach(v => {
-    const r = el("tr"), c0 = el("td"), a = el("a", v.titulo || v.id);
-    a.href = plat === "tt" ? `https://www.tiktok.com/@nivelsecreto.br/video/${v.id}` : `https://www.youtube.com/shorts/${v.id}`;
-    a.target = "_blank"; a.rel = "noopener"; c0.appendChild(a); r.appendChild(c0);
-    const p1 = (h1 || []).find(x => x.id === v.id), p24 = (h24 || []).find(x => x.id === v.id);
-    r.appendChild(el("td", fmt(v.views), "num"));
-    r.appendChild(el("td", p1 ? delta(v.views, p1.views) : "–", "num up"));
-    r.appendChild(el("td", p24 ? delta(v.views, p24.views) : "–", "num up"));
-    r.appendChild(el("td", fmt(v.likes), "num")); r.appendChild(el("td", fmt(v.comentarios), "num"));
-    if (plat === "tt") { r.appendChild(el("td", fmt(v.compart), "num")); r.appendChild(el("td", fmt(v.salvos), "num")); }
+const palavras = s => new Set(String(s || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 3));
+function parear(base, outros) {
+  const usados = new Set();
+  return [base.map(b => { const pb = palavras(b.titulo); let best = null, nota = 1;
+    outros.forEach(o => { if (usados.has(o.id)) return; const n = [...palavras(o.titulo)].filter(w => pb.has(w)).length; if (n > nota) { nota = n; best = o; } });
+    if (best) usados.add(best.id); return best; }), outros.filter(o => !usados.has(o.id))];
+}
+function juntar(p) {
+  const yt = p.youtube?.videos || [], tt = p.tiktok?.videos || [], ig = igOf(p);
+  const lin = yt.map(y => ({ titulo: y.titulo, publicado: y.publicado, yt: y }));
+  let [mt, restT] = parear(lin, tt); lin.forEach((l, i) => l.tt = mt[i]);
+  restT.forEach(t => lin.push({ titulo: t.titulo, publicado: t.publicado, tt: t }));
+  let [mi, restI] = parear(lin, ig); lin.forEach((l, i) => l.ig = mi[i]);
+  restI.forEach(g => lin.push({ titulo: g.titulo, publicado: g.publicado, ig: g }));
+  return lin.map(l => ({ ...l, total: (l.yt?.views || 0) + (l.tt?.views || 0) + (l.ig?.views || 0), curt: (l.yt?.likes || 0) + (l.tt?.likes || 0) + (l.ig?.likes || 0) }));
+}
+function sinal(l) {
+  const g = l.ig;
+  if (g?.pulo != null && g.pulo >= 45) return ["bad", "gancho fraco"];
+  if (g?.retencao != null && g.retencao >= 35) return ["good", "segura bem"];
+  if ((g?.salvos || 0) + (l.tt?.salvos || 0) + (l.tt?.compart || 0) + (g?.compart || 0) > 0) return ["good", "salvo/compart."];
+  if (g?.pulo != null && g.pulo < 35) return ["good", "gancho ok"];
+  return ["warn", "observar"];
+}
+function link(txt, url) { const a = el("a", txt); a.href = url; a.target = "_blank"; a.rel = "noopener"; return a; }
+function tabelaJunto(lin, ant) {
+  const t = $("tJunto"); t.textContent = "";
+  const tr = el("tr"); ["Vídeo", "YouTube", "TikTok", "Instagram", "Total", "24 h", "Curtidas", "Retenção IG", "Sinal"].forEach(c => tr.appendChild(el("th", c)));
+  const th = el("thead"); th.appendChild(tr); t.appendChild(th); const tb = el("tbody");
+  const antMap = {}; ant.forEach(a => antMap[a.titulo] = a.total);
+  lin.slice().sort((a, b) => (b.publicado || "").localeCompare(a.publicado || "")).forEach(l => {
+    const r = el("tr"); r.appendChild(el("td", l.titulo));
+    const c = (v, url) => { const td = el("td", null, "num"); if (!v) td.textContent = "—"; else td.appendChild(link(fmt(v.views), url)); return td; };
+    r.appendChild(c(l.yt, l.yt && `https://www.youtube.com/shorts/${l.yt.id}`));
+    r.appendChild(c(l.tt, l.tt && `https://www.tiktok.com/@nivelsecreto.br/video/${l.tt.id}`));
+    r.appendChild(c(l.ig, l.ig && (l.ig.url || `https://www.instagram.com/reel/${l.ig.shortcode}/`)));
+    r.appendChild(el("td", fmt(l.total), "num"));
+    r.appendChild(el("td", antMap[l.titulo] != null ? delta(l.total, antMap[l.titulo]) : "–", "num up"));
+    r.appendChild(el("td", fmt(l.curt), "num"));
+    r.appendChild(el("td", l.ig?.retencao != null ? pct(l.ig.retencao) : "—", "num"));
+    const [cls, txt] = sinal(l), td = el("td"); td.appendChild(el("span", txt, "sig " + cls)); r.appendChild(td);
     tb.appendChild(r);
   });
   t.appendChild(tb);
 }
-
-// junta o mesmo vídeo nas duas redes pelas palavras do título
-const palavras = s => new Set(String(s || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 3));
-function juntar(yt, tt) {
-  const usados = new Set(), lin = [];
-  (yt || []).forEach(y => {
-    const py = palavras(y.titulo); let best = null, nota = 1;
-    (tt || []).forEach(t => { if (usados.has(t.id)) return; const n = [...palavras(t.titulo)].filter(w => py.has(w)).length; if (n > nota) { nota = n; best = t; } });
-    if (best) usados.add(best.id);
-    lin.push({ titulo: y.titulo, publicado: y.publicado, yt: y, tt: best });
-  });
-  (tt || []).filter(t => !usados.has(t.id)).forEach(t => lin.push({ titulo: t.titulo, publicado: t.publicado, tt: t }));
-  return lin.map(l => ({ ...l, total: (l.yt?.views || 0) + (l.tt?.views || 0), curt: (l.yt?.likes || 0) + (l.tt?.likes || 0) }));
-}
-function tabelaJunto(lin, ant) {
-  const t = $("tJunto"); t.textContent = "";
-  const tr = el("tr"); ["Vídeo", "YouTube", "TikTok", "Total", "24 h", "Curtidas"].forEach(c => tr.appendChild(el("th", c)));
-  const th = el("thead"); th.appendChild(tr); t.appendChild(th); const tb = el("tbody");
-  const antMap = {}; ant.forEach(a => antMap[a.titulo] = a.total);
-  lin.slice().sort((a, b) => b.total - a.total).forEach(l => {
-    const r = el("tr"); r.appendChild(el("td", l.titulo));
-    r.appendChild(el("td", l.yt ? fmt(l.yt.views) : "—", "num")); r.appendChild(el("td", l.tt ? fmt(l.tt.views) : "—", "num"));
-    r.appendChild(el("td", fmt(l.total), "num")); r.appendChild(el("td", antMap[l.titulo] != null ? delta(l.total, antMap[l.titulo]) : "–", "num up"));
-    r.appendChild(el("td", fmt(l.curt), "num")); tb.appendChild(r);
+function tabela(id, vids, h1, h24, plat) {
+  const t = $(id); t.textContent = "";
+  const cols = plat === "tt" ? ["Vídeo", "Views", "1 h", "24 h", "Curtidas", "Coment.", "Compart.", "Salvos"]
+    : plat === "ig" ? ["Reel", "Views", "24 h", "Curtidas", "Coment.", "Salvos", "Retenção", "Pulam"] : ["Vídeo", "Views", "1 h", "24 h", "Curtidas", "Coment."];
+  const tr = el("tr"); cols.forEach(c => tr.appendChild(el("th", c))); const th = el("thead"); th.appendChild(tr); t.appendChild(th);
+  const tb = el("tbody");
+  if (!vids || !vids.length) { const r = el("tr"); const c = el("td", plat === "ig" ? "Sem leitura do Instagram ainda (a rotina lê 1 vez por dia)." : "Sem vídeos ainda."); c.colSpan = cols.length; r.appendChild(c); tb.appendChild(r); }
+  (vids || []).slice().sort((a, b) => (b.publicado || "").localeCompare(a.publicado || "")).forEach(v => {
+    const r = el("tr"), c0 = el("td");
+    const url = plat === "tt" ? `https://www.tiktok.com/@nivelsecreto.br/video/${v.id}` : plat === "ig" ? (v.url || `https://www.instagram.com/reel/${v.shortcode}/`) : `https://www.youtube.com/shorts/${v.id}`;
+    c0.appendChild(link(v.titulo || v.id, url)); r.appendChild(c0);
+    const p1 = (h1 || []).find(x => x.id === v.id), p24 = (h24 || []).find(x => x.id === v.id);
+    r.appendChild(el("td", fmt(v.views), "num"));
+    if (plat !== "ig") r.appendChild(el("td", p1 ? delta(v.views, p1.views) : "–", "num up"));
+    r.appendChild(el("td", p24 ? delta(v.views, p24.views) : "–", "num up"));
+    r.appendChild(el("td", fmt(v.likes), "num")); r.appendChild(el("td", fmt(v.comentarios), "num"));
+    if (plat === "tt") { r.appendChild(el("td", fmt(v.compart), "num")); r.appendChild(el("td", fmt(v.salvos), "num")); }
+    if (plat === "ig") { r.appendChild(el("td", fmt(v.salvos), "num")); r.appendChild(el("td", pct(v.retencao), "num")); r.appendChild(el("td", pct(v.pulo), "num")); }
+    tb.appendChild(r);
   });
   t.appendChild(tb);
 }
@@ -133,22 +158,26 @@ function leitura(lin, u, h1) {
   if (!lin.length) { add("info", "Sem vídeos ainda."); return; }
   const best = lin.slice().sort((a, b) => b.total - a.total)[0];
   add("melhor", `"${best.titulo}" lidera com ${fmt(best.total)} views somando as redes.`);
-  const yt = soma(u.youtube?.videos), tt = soma(u.tiktok?.videos);
-  add("rede", yt >= tt ? `O YouTube está entregando mais agora (${fmt(yt)} views contra ${fmt(tt)} no TikTok).` : `O TikTok está entregando mais agora (${fmt(tt)} views contra ${fmt(yt)} no YouTube).`);
-  const mov = (u.youtube?.videos || []).concat(u.tiktok?.videos || []).map(v => { const a = (h1.youtube?.videos || []).concat(h1.tiktok?.videos || []).find(x => x.id === v.id); return { v, d: a ? v.views - a.views : 0 }; }).sort((a, b) => b.d - a.d)[0];
+  const redes = [["YouTube", soma(u.youtube?.videos)], ["TikTok", soma(u.tiktok?.videos)], ["Instagram", soma(igOf(u))]].sort((a, b) => b[1] - a[1]);
+  add("rede", `${redes[0][0]} é a rede que mais entrega agora (${fmt(redes[0][1])} views).`);
+  const todos = (u.youtube?.videos || []).concat(u.tiktok?.videos || []), antes = (h1.youtube?.videos || []).concat(h1.tiktok?.videos || []);
+  const mov = todos.map(v => { const a = antes.find(x => x.id === v.id); return { v, d: a ? v.views - a.views : 0 }; }).sort((a, b) => b.d - a.d)[0];
   if (mov && mov.d > 0) add("subindo", `"${mov.v.titulo}" foi o que mais cresceu na última hora (+${fmt(mov.d)}).`);
-  if (tt === 0) add("tiktok", "O TikTok segue com 0 views: conta nova costuma ficar em observação por alguns dias. Continue postando todo dia, sem apagar vídeos.", true);
-  add("instagram", "Instagram e retenção não entram aqui (o Instagram bloqueia leitura sem login). Veja no app ou no painel do vidIQ.", true);
+  if (redes.find(r => r[0] === "TikTok")[1] === 0) add("tiktok", "O TikTok segue com 0 views: conta nova costuma ficar em observação por alguns dias. Continue postando todo dia, sem apagar vídeos.", true);
+  const ig = igOf(u).filter(r => r.retencao != null);
+  if (ig.length) { const m = ig.reduce((s, r) => s + r.retencao, 0) / ig.length;
+    if (m < 30) add("retenção", `No Instagram as pessoas veem só ${pct(m)} de cada vídeo. Vídeos de 25–30 s e o fato mais estranho no primeiro segundo tendem a segurar mais.`, true);
+    const bh = ig.filter(r => r.pulo != null).sort((a, b) => a.pulo - b.pulo)[0]; if (bh) add("gancho", `O gancho que mais segurou foi o de "${bh.titulo}": só ${pct(bh.pulo)} pularam no começo.`); }
+  else if (u.instagram?.erro) add("instagram", "Ainda sem leitura do Instagram: a rotina das 05:00 grava 1 vez por dia.", true);
 }
-
 function grafico(h) {
-  const pts = h.filter(x => !x.youtube?.erro || !x.tiktok?.erro).slice(-24 * 7);
-  if (pts.length < 2) return;
+  const pts = h.slice(-24 * 7); if (pts.length < 2) return;
   const box = $("chart"); box.textContent = "";
   const W = 760, H = 240, L = 50, R = 14, T = 12, B = 30, ns = "http://www.w3.org/2000/svg";
-  const val = p => ({ yt: soma(p.youtube?.videos), tt: soma(p.tiktok?.videos) });
+  const val = p => ({ yt: soma(p.youtube?.videos), tt: soma(p.tiktok?.videos), ig: soma(igOf(p)) });
+  const tot = v => v.yt + v.tt + v.ig;
   const t0 = new Date(pts[0].at).getTime(), t1 = new Date(pts.at(-1).at).getTime();
-  const max = Math.max(10, ...pts.map(p => { const v = val(p); return v.yt + v.tt; }));
+  const max = Math.max(10, ...pts.map(p => tot(val(p))));
   const step = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / step) * step;
   const x = t => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R), y = v => T + (1 - v / top) * (H - T - B);
   const mk = (tag, a) => { const e = document.createElementNS(ns, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -157,30 +186,36 @@ function grafico(h) {
     const tx = mk("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 11, "font-family": "var(--mono)" }); tx.textContent = fmt(v); svg.appendChild(tx); }
   [pts[0], pts.at(-1)].forEach((p, i) => { const tx = mk("text", { x: x(new Date(p.at).getTime()), y: H - 8, "text-anchor": i ? "end" : "start", fill: "var(--muted)", "font-size": 11, "font-family": "var(--mono)" }); tx.textContent = quando(p.at); svg.appendChild(tx); });
   const linha = (f, cor, w) => svg.appendChild(mk("polyline", { points: pts.map(p => `${x(new Date(p.at).getTime())},${y(f(val(p)))}`).join(" "), fill: "none", stroke: cor, "stroke-width": w, "stroke-linejoin": "round" }));
-  const area = pts.map(p => `${x(new Date(p.at).getTime())},${y(val(p).yt + val(p).tt)}`).join(" ");
+  const area = pts.map(p => `${x(new Date(p.at).getTime())},${y(tot(val(p)))}`).join(" ");
   svg.appendChild(mk("polygon", { points: `${x(t0)},${y(0)} ${area} ${x(t1)},${y(0)}`, fill: "var(--accent)", "fill-opacity": .1 }));
-  linha(v => v.yt + v.tt, "var(--accent)", 3); linha(v => v.yt, "var(--yt)", 1.6); linha(v => v.tt, "var(--tt)", 1.6);
-  const v = val(pts.at(-1)); svg.appendChild(mk("circle", { cx: x(t1), cy: y(v.yt + v.tt), r: 4.5, fill: "var(--accent)" }));
+  linha(tot, "var(--accent)", 3); linha(v => v.yt, "var(--yt)", 1.6); linha(v => v.tt, "var(--tt)", 1.6); linha(v => v.ig, "#c2418f", 1.6);
+  svg.appendChild(mk("circle", { cx: x(t1), cy: y(tot(val(pts.at(-1)))), r: 4.5, fill: "var(--accent)" }));
   box.appendChild(svg);
 }
-
 async function carregar() {
   try {
     const h = await (await fetch("data/historico.json?t=" + Date.now(), { cache: "no-store" })).json();
     const u = h.at(-1), h1 = atras(h, 1), h24 = atras(h, 24);
     const min = Math.round((Date.now() - new Date(u.at)) / 6e4);
     $("upd").textContent = `atualizado há ${min < 60 ? min + " min" : Math.round(min / 60) + " h"} · ${quando(u.at)}`;
-    const yt = soma(u.youtube?.videos), tt = soma(u.tiktok?.videos);
-    const yt1 = soma(h1.youtube?.videos), tt1 = soma(h1.tiktok?.videos), yt24 = soma(h24.youtube?.videos), tt24 = soma(h24.tiktok?.videos);
-    $("tot").textContent = fmt(yt + tt); $("totSub").textContent = `${delta(yt + tt, yt1 + tt1)} na última hora · ${delta(yt + tt, yt24 + tt24)} em 24 h`;
+    const yt = soma(u.youtube?.videos), tt = soma(u.tiktok?.videos), ig = soma(igOf(u));
+    const yt1 = soma(h1.youtube?.videos), tt1 = soma(h1.tiktok?.videos), ig1 = soma(igOf(h1));
+    const yt24 = soma(h24.youtube?.videos), tt24 = soma(h24.tiktok?.videos), ig24 = soma(igOf(h24));
+    $("tot").textContent = fmt(yt + tt + ig); $("totSub").textContent = `${delta(yt + tt + ig, yt1 + tt1 + ig1)} na última hora · ${delta(yt + tt + ig, yt24 + tt24 + ig24)} em 24 h`;
     $("yt").textContent = fmt(yt); $("ytSub").textContent = `${delta(yt, yt1)} em 1 h · ${delta(yt, yt24)} em 24 h`;
     $("tt").textContent = fmt(tt); $("ttSub").textContent = `${delta(tt, tt1)} em 1 h · ${delta(tt, tt24)} em 24 h`;
-    $("ins").textContent = fmt(u.youtube?.inscritos); $("insSub").textContent = `${delta(u.youtube?.inscritos || 0, h24.youtube?.inscritos || 0)} em 24 h`;
-    $("seg").textContent = fmt(u.tiktok?.seguidores); $("segSub").textContent = `${fmt(u.tiktok?.curtidas_perfil)} curtidas no perfil`;
-    const lin = juntar(u.youtube?.videos, u.tiktok?.videos);
-    tabelaJunto(lin, juntar(h24.youtube?.videos, h24.tiktok?.videos)); leitura(lin, u, h1);
+    $("ig").textContent = igOf(u).length ? fmt(ig) : "–";
+    $("igSub").textContent = u.instagram?.at ? `lido ${quando(u.instagram.at)} · ${delta(ig, ig24)} em 24 h` : "lido 1x por dia (05:00)";
+    const rets = igOf(u).filter(r => r.retencao != null);
+    $("ret").textContent = rets.length ? pct(rets.reduce((s, r) => s + r.retencao, 0) / rets.length) : "–";
+    const pulos = igOf(u).filter(r => r.pulo != null);
+    $("retSub").textContent = pulos.length ? `${pct(pulos.reduce((s, r) => s + r.pulo, 0) / pulos.length)} pulam no começo` : "média assistida do vídeo";
+    $("ins").textContent = `${fmt(u.youtube?.inscritos)} · ${fmt(u.tiktok?.seguidores)}`;
+    $("insSub").textContent = `${delta(u.youtube?.inscritos || 0, h24.youtube?.inscritos || 0)} inscritos em 24 h`;
+    const lin = juntar(u); tabelaJunto(lin, juntar(h24)); leitura(lin, u, h1);
     tabela("tYT", u.youtube?.videos, h1.youtube?.videos, h24.youtube?.videos, "yt");
     tabela("tTT", u.tiktok?.videos, h1.tiktok?.videos, h24.tiktok?.videos, "tt");
+    tabela("tIG", igOf(u), null, igOf(h24), "ig");
     const erros = [u.youtube?.erro && "YouTube: " + u.youtube.erro, u.tiktok?.erro && "TikTok: " + u.tiktok.erro].filter(Boolean);
     $("err").hidden = !erros.length; $("err").textContent = erros.length ? "Na última leitura falhou — " + erros.join(" · ") : "";
     grafico(h);
