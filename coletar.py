@@ -63,8 +63,12 @@ def tiktok(anterior=None):
     dados = json.loads(m.group(1))
     pagina = next(v for k, v in dados["source"]["data"].items() if k.startswith("/embed/@"))
     ant = {v["id"]: v for v in (anterior or {}).get("videos", [])}
+    lista = list(pagina.get("videoList", []))
+    vistos = {str(v.get("id")) for v in lista}
+    # a página de incorporação às vezes omite vídeos: os já conhecidos continuam na lista
+    lista += [{"id": i, "desc": a.get("titulo"), "playCount": a.get("views", 0)} for i, a in ant.items() if i not in vistos]
     videos = []
-    for v in pagina.get("videoList", []):
+    for v in lista:
         vid = str(v.get("id"))
         base = ant.get(vid, {})
         item = {"id": vid, "titulo": (v.get("desc") or base.get("titulo") or vid).split("#")[0].strip()[:90],
