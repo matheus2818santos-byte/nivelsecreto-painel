@@ -10,7 +10,7 @@ from pathlib import Path
 CANAL_YT = "UCiSpTBXy2uLDs0wZWQ-HoVg"
 TIKTOK = "nivelsecreto.br"
 INICIO = "2026-12-26"          # vídeos do canal antes disso são de outra fase
-LIMITE = 24 * 180              # ~180 dias de leituras por hora
+LIMITE = 4 * 24 * 180          # ~180 dias de leituras a cada 15 min
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 DADOS = Path(__file__).parent / "data" / "historico.json"
 
